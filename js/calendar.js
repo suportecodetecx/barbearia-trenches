@@ -3,7 +3,7 @@ let currentDate = new Date();
 let selectedDate = null;
 let selectedTime = null;
 let allBookings = [];
-let blockedDatesCache = [];   // ⬅️ MUDANÇA 1: cache dos bloqueios
+let blockedDatesCache = [];   // cache dos bloqueios (data, intervalo ou mês)
 
 // Horario de funcionamento (sera carregado do MongoDB)
 let HORARIO_FUNCIONAMENTO = {
@@ -120,7 +120,7 @@ async function loadAlmocoConfig() {
     }
 }
 
-// ⬅️ MUDANÇA 2: nova função que carrega as datas bloqueadas do MongoDB
+// Carrega as datas bloqueadas do MongoDB (data única, intervalo ou mês)
 async function loadBlockedDates() {
     try {
         const response = await fetch('/api/settings');
@@ -228,14 +228,30 @@ function getSelectedServiceDuration() {
     return getServiceDuration(serviceName);
 }
 
-// ⬅️ MUDANÇA 3: agora lê do cache (que vem do MongoDB), não mais do localStorage
 function getBlockedDates() {
     return blockedDatesCache;
 }
 
+// ⬅️ ATUALIZADO: verifica data única, mês inteiro e intervalo
 function isDateBlocked(date) {
-    const dateStr = formatDateStr(date);
-    return blockedDatesCache.includes(dateStr);
+    const dateStr = formatDateStr(date);          // "2026-12-20"
+    const monthStr = dateStr.substring(0, 7);     // "2026-12"
+
+    // 1. Data única exata
+    if (blockedDatesCache.includes(dateStr)) return true;
+
+    // 2. Mês inteiro
+    if (blockedDatesCache.includes(monthStr)) return true;
+
+    // 3. Intervalo (formato "YYYY-MM-DD|YYYY-MM-DD")
+    for (const item of blockedDatesCache) {
+        if (typeof item === 'string' && item.includes('|')) {
+            const [inicio, fim] = item.split('|');
+            if (dateStr >= inicio && dateStr <= fim) return true;
+        }
+    }
+
+    return false;
 }
 
 function isDateAvailable(date) {
@@ -399,7 +415,14 @@ function renderCalendar() {
             dayEl.style.cursor = 'not-allowed';
             if (date.getDay() === 0) dayEl.title = 'Domingo - Fechado';
             else if (date.getDay() === 1) dayEl.title = 'Segunda-feira - Fechado';
-            else if (isDateBlocked(date)) dayEl.title = 'Feriado - Barbearia Fechada';
+            else if (isDateBlocked(date)) {
+                const mesStr = formatDateStr(date).substring(0, 7);
+                if (blockedDatesCache.includes(mesStr)) {
+                    dayEl.title = 'Barbearia fechada neste mês';
+                } else {
+                    dayEl.title = 'Barbearia fechada';
+                }
+            }
             else if (isPast) dayEl.title = 'Data ja passou';
         }
         calendarGrid.appendChild(dayEl);
@@ -655,7 +678,7 @@ async function showMyBookings() {
     }
 }
 
-// ⬅️ MUDANÇA 4: recarrega bloqueios ao voltar o mês
+// Recarrega bloqueios ao voltar o mês
 async function prevMonth() {
     currentDate.setMonth(currentDate.getMonth() - 1);
     selectedDate = null;
@@ -672,7 +695,7 @@ async function prevMonth() {
     if (confirmBtn) confirmBtn.disabled = true;
 }
 
-// ⬅️ MUDANÇA 5: recarrega bloqueios ao avançar o mês
+// Recarrega bloqueios ao avançar o mês
 async function nextMonth() {
     currentDate.setMonth(currentDate.getMonth() + 1);
     selectedDate = null;
@@ -698,7 +721,7 @@ async function initCalendar() {
     await loadHorariosFuncionamento();
     await loadAlmocoConfig();
     await loadServices();
-    await loadBlockedDates();   // ⬅️ MUDANÇA 6: carrega bloqueios do MongoDB
+    await loadBlockedDates();
     await loadAllBookings();
     
     renderCalendar();
@@ -736,7 +759,7 @@ async function initCalendar() {
     
     console.log('🕐 Horários de funcionamento:', HORARIO_FUNCIONAMENTO);
     console.log('🍽️ Horário de almoço:', almocoConfig);
-    console.log('🚫 Datas bloqueadas:', blockedDatesCache);   // ⬅️ MUDANÇA 7: log pra debug
+    console.log('🚫 Datas bloqueadas:', blockedDatesCache);
     console.log('✅ Calendario inicializado com servicos:', servicosCache.map(s => s.name).join(', '));
 }
 

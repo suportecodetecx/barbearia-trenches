@@ -632,10 +632,62 @@
                 <button class="btn-save" onclick="saveAlmoco()">SALVAR HORÁRIO DE ALMOÇO</button>
             </div>
 
+            <!-- ===== CARD DATAS BLOQUEADAS (ATUALIZADO) ===== -->
             <div class="admin-card">
                 <h2><i class="fas fa-ban"></i> DATAS BLOQUEADAS</h2>
-                <div class="form-group"><label>Adicionar data bloqueada</label><input type="date" id="blockedDateInput"></div>
-                <button class="btn-primary-card" onclick="addBlockedDate()">BLOQUEAR DATA</button>
+
+                <!-- Abas de modo -->
+                <div style="display: flex; gap: 8px; margin-bottom: 15px;">
+                    <button class="block-mode-btn active" data-mode="day" onclick="setBlockMode('day')" style="flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--blue-steel); background: var(--blue-primary); color: #000; cursor: pointer; font-weight: 600; font-size: 11px;">
+                        <i class="fas fa-calendar-day"></i> Data única
+                    </button>
+                    <button class="block-mode-btn" data-mode="range" onclick="setBlockMode('range')" style="flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--blue-steel); background: transparent; color: var(--silver-main); cursor: pointer; font-weight: 600; font-size: 11px;">
+                        <i class="fas fa-calendar-week"></i> Intervalo
+                    </button>
+                    <button class="block-mode-btn" data-mode="month" onclick="setBlockMode('month')" style="flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--blue-steel); background: transparent; color: var(--silver-main); cursor: pointer; font-weight: 600; font-size: 11px;">
+                        <i class="fas fa-calendar-alt"></i> Mês inteiro
+                    </button>
+                </div>
+
+                <!-- Modo: Data única -->
+                <div id="blockDayInputs">
+                    <div class="form-group">
+                        <label>Adicionar data bloqueada</label>
+                        <input type="date" id="blockedDateInput">
+                    </div>
+                    <button class="btn-primary-card" onclick="addBlockedDate()">
+                        <i class="fas fa-ban"></i> BLOQUEAR DATA
+                    </button>
+                </div>
+
+                <!-- Modo: Intervalo -->
+                <div id="blockRangeInputs" style="display: none;">
+                    <div class="row-2">
+                        <div class="form-group">
+                            <label>Data inicial</label>
+                            <input type="date" id="blockRangeStart">
+                        </div>
+                        <div class="form-group">
+                            <label>Data final</label>
+                            <input type="date" id="blockRangeEnd">
+                        </div>
+                    </div>
+                    <button class="btn-primary-card" onclick="addBlockedRange()" style="background: linear-gradient(135deg, #ff9800, #ff5722);">
+                        <i class="fas fa-calendar-week"></i> BLOQUEAR PERÍODO
+                    </button>
+                </div>
+
+                <!-- Modo: Mês inteiro -->
+                <div id="blockMonthInputs" style="display: none;">
+                    <div class="form-group">
+                        <label>Bloquear mês inteiro</label>
+                        <input type="month" id="blockedMonthInput">
+                    </div>
+                    <button class="btn-primary-card" onclick="addBlockedMonth()" style="background: linear-gradient(135deg, #ff9800, #ff5722);">
+                        <i class="fas fa-calendar-alt"></i> BLOQUEAR MÊS
+                    </button>
+                </div>
+
                 <div class="tag-container" id="blockedDatesTags"></div>
             </div>
 
@@ -678,7 +730,6 @@ Mogi das Cruzes - SP</textarea></div>
         // ========== FUNÇÃO PARA PEGAR A DATA LOCAL (BRASIL) ==========
         function getTodayLocalBR() {
             const now = new Date();
-            // Ajusta para o fuso de Brasília (UTC-3)
             const brTime = new Date(now.getTime() - (3 * 60 * 60 * 1000));
             return brTime.toISOString().split('T')[0];
         }
@@ -705,7 +756,7 @@ Mogi das Cruzes - SP</textarea></div>
             if (timerSegundos) timerSegundos.textContent = String(seconds).padStart(2, '0');
         }
 
-        // ========== FUNÇÃO PARA REGISTRAR PAGAMENTO COM MODAL ESTILIZADO ==========
+        // ========== FUNÇÃO PARA REGISTRAR PAGAMENTO ==========
         function openPaymentModal() {
             document.getElementById('paymentKeyInput').value = '';
             document.getElementById('keyErrorMessage').style.display = 'none';
@@ -1076,16 +1127,134 @@ Mogi das Cruzes - SP</textarea></div>
 
         async function saveHours() { const hours = { mon: document.getElementById('hourMon').value, tue: document.getElementById('hourTue').value, wed: document.getElementById('hourWed').value, thu: document.getElementById('hourThu').value, fri: document.getElementById('hourFri').value, sat: document.getElementById('hourSat').value }; const success = await saveSettings({ hours: hours }); if (success) { showToast('Horários Atualizados', 'Horários salvos globalmente.'); } }
 
+        // ===== BLOQUEIO DE DATAS (3 MODOS) =====
         let blockedDates = [];
-        function renderBlockedDates(dates) { blockedDates = dates || []; const c = document.getElementById('blockedDatesTags'); if (!c) return; if (blockedDates.length === 0) { c.innerHTML = '<p style="color:var(--silver-soft);font-size:11px;margin-top:8px;">Nenhuma data bloqueada</p>'; return; } c.innerHTML = blockedDates.map(x => `<span class="tag"><i class="fas fa-calendar-times"></i> ${x.split('-').reverse().join('/')}<span class="remove-tag" onclick="removeBlockedDate('${x}')">&times;</span></span>`).join(''); }
-        async function addBlockedDate() { const input = document.getElementById('blockedDateInput'); const date = input.value; if (!date) { showToast('Atenção', 'Selecione uma data.'); return; } if (blockedDates.includes(date)) { showToast('Atenção', 'Data já bloqueada.'); return; } const newDates = [...blockedDates, date].sort(); const success = await saveSettings({ blockedDates: newDates }); if (success) { blockedDates = newDates; renderBlockedDates(blockedDates); input.value = ''; showToast('Sucesso', 'Data bloqueada globalmente!'); } }
-        async function removeBlockedDate(date) { const newDates = blockedDates.filter(x => x !== date); const success = await saveSettings({ blockedDates: newDates }); if (success) { blockedDates = newDates; renderBlockedDates(blockedDates); showToast('Sucesso', 'Data desbloqueada!'); } }
+        let blockMode = 'day';
+
+        function setBlockMode(mode) {
+            blockMode = mode;
+            document.querySelectorAll('.block-mode-btn').forEach(btn => {
+                if (btn.dataset.mode === mode) {
+                    btn.style.background = 'var(--blue-primary)';
+                    btn.style.color = '#000';
+                } else {
+                    btn.style.background = 'transparent';
+                    btn.style.color = 'var(--silver-main)';
+                }
+            });
+            document.getElementById('blockDayInputs').style.display = mode === 'day' ? 'block' : 'none';
+            document.getElementById('blockRangeInputs').style.display = mode === 'range' ? 'block' : 'none';
+            document.getElementById('blockMonthInputs').style.display = mode === 'month' ? 'block' : 'none';
+        }
+
+        function renderBlockedDates(dates) {
+            blockedDates = dates || [];
+            const c = document.getElementById('blockedDatesTags');
+            if (!c) return;
+
+            if (blockedDates.length === 0) {
+                c.innerHTML = '<p style="color:var(--silver-soft);font-size:11px;margin-top:8px;">Nenhuma data ou mês bloqueado</p>';
+                return;
+            }
+
+            const nomesMes = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+            c.innerHTML = blockedDates.map(x => {
+                let label, icone, corBorda;
+
+                if (typeof x === 'string' && x.includes('|')) {
+                    const [inicio, fim] = x.split('|');
+                    const fmt = d => d.split('-').reverse().join('/');
+                    label = `${fmt(inicio)} - ${fmt(fim)}`;
+                    icone = 'fas fa-calendar-week';
+                    corBorda = '#ff5722';
+                } else if (typeof x === 'string' && x.length === 7) {
+                    const [ano, mes] = x.split('-');
+                    label = `${nomesMes[parseInt(mes) - 1]}/${ano}`;
+                    icone = 'fas fa-calendar-alt';
+                    corBorda = '#ff9800';
+                } else {
+                    label = x.split('-').reverse().join('/');
+                    icone = 'fas fa-calendar-day';
+                    corBorda = 'var(--blue-primary)';
+                }
+
+                return `<span class="tag" style="border: 1px solid ${corBorda};">
+                    <i class="${icone}"></i> ${label}
+                    <span class="remove-tag" onclick="removeBlockedDate('${x}')">&times;</span>
+                </span>`;
+            }).join('');
+        }
+
+        async function addBlockedDate() {
+            const input = document.getElementById('blockedDateInput');
+            const date = input.value;
+            if (!date) { showToast('Atenção', 'Selecione uma data.'); return; }
+            if (blockedDates.includes(date)) { showToast('Atenção', 'Data já bloqueada.'); return; }
+            const newDates = [...blockedDates, date].sort();
+            const success = await saveSettings({ blockedDates: newDates });
+            if (success) {
+                blockedDates = newDates;
+                renderBlockedDates(blockedDates);
+                input.value = '';
+                showToast('Sucesso', 'Data bloqueada globalmente!');
+            }
+        }
+
+        async function addBlockedRange() {
+            const start = document.getElementById('blockRangeStart').value;
+            const end = document.getElementById('blockRangeEnd').value;
+
+            if (!start || !end) { showToast('Atenção', 'Preencha as duas datas do período.'); return; }
+            if (start > end) { showToast('Atenção', 'A data inicial deve ser anterior à final.'); return; }
+
+            const rangeKey = `${start}|${end}`;
+            if (blockedDates.includes(rangeKey)) { showToast('Atenção', 'Este período já está bloqueado.'); return; }
+
+            const newDates = [...blockedDates, rangeKey].sort();
+            const success = await saveSettings({ blockedDates: newDates });
+
+            if (success) {
+                blockedDates = newDates;
+                renderBlockedDates(blockedDates);
+                document.getElementById('blockRangeStart').value = '';
+                document.getElementById('blockRangeEnd').value = '';
+                showToast('Sucesso', 'Período bloqueado! Clientes não poderão agendar nestes dias.');
+            }
+        }
+
+        async function addBlockedMonth() {
+            const input = document.getElementById('blockedMonthInput');
+            const monthValue = input.value;
+
+            if (!monthValue) { showToast('Atenção', 'Selecione um mês.'); return; }
+            if (blockedDates.includes(monthValue)) { showToast('Atenção', 'Este mês já está bloqueado.'); return; }
+
+            const newDates = [...blockedDates, monthValue].sort();
+            const success = await saveSettings({ blockedDates: newDates });
+
+            if (success) {
+                blockedDates = newDates;
+                renderBlockedDates(blockedDates);
+                input.value = '';
+                showToast('Sucesso', 'Mês bloqueado! Clientes não poderão agendar nele.');
+            }
+        }
+
+        async function removeBlockedDate(date) {
+            const newDates = blockedDates.filter(x => x !== date);
+            const success = await saveSettings({ blockedDates: newDates });
+            if (success) {
+                blockedDates = newDates;
+                renderBlockedDates(blockedDates);
+                showToast('Sucesso', 'Bloqueio removido!');
+            }
+        }
 
         async function saveContact() { const contact = { phone: document.getElementById('adminPhone').value, instagram: document.getElementById('adminInstagram').value, address: document.getElementById('adminAddress').value }; const success = await saveSettings(contact); if (success) { showToast('Contato Atualizado', 'WhatsApp, Instagram e endereço salvos globalmente.'); } }
 
         async function loadAllBookings() { const c = document.getElementById('bookingsList'); c.innerHTML = '<p style="color:var(--silver-soft);">Carregando...</p>'; try { const r = await fetch(API_URL + '/api/bookings/all'); if (r.ok) { allBookings = await r.json(); displayBookings(allBookings); document.getElementById('reservasTitle').innerHTML = 'Todas as Reservas'; calculateRevenue(allBookings); } } catch(e) { c.innerHTML = '<p style="color:#ff8888;">Erro de conexão</p>'; } }
 
-        // ✅ CORREÇÃO: Usando a data local do Brasil
         async function loadTodaysBookings() { 
             const c = document.getElementById('bookingsList'); 
             c.innerHTML = '<p style="color:var(--silver-soft);">Carregando...</p>'; 
@@ -1102,7 +1271,6 @@ Mogi das Cruzes - SP</textarea></div>
             } catch(e) { c.innerHTML = '<p style="color:#ff8888;">Erro de conexão</p>'; } 
         }
 
-        // ✅ CORREÇÃO: Filtro com prioridade clara
         function filterBookings() { 
             const m = document.getElementById('filterMonth').value; 
             const y = document.getElementById('filterYear').value; 
@@ -1125,7 +1293,6 @@ Mogi das Cruzes - SP</textarea></div>
             calculateRevenue(filtered); 
         }
 
-        // ✅ CORREÇÃO: Limpar filtros com o ano atual
         function clearFilters() { 
             document.getElementById('filterMonth').value = ''; 
             document.getElementById('filterYear').value = new Date().getFullYear(); 
@@ -1140,7 +1307,6 @@ Mogi das Cruzes - SP</textarea></div>
             console.log('🚀 Iniciando Painel Gestor...');
             console.log('📡 Backend URL:', API_URL);
             
-            // Inicializa o ano atual no filtro
             document.getElementById('filterYear').value = new Date().getFullYear();
             
             await loadSettings();
@@ -1165,13 +1331,10 @@ Mogi das Cruzes - SP</textarea></div>
                 }
             }
             
-            // Eventos do modal de pagamento
             document.getElementById('confirmPaymentBtn').addEventListener('click', processPayment);
             document.getElementById('cancelPaymentBtn').addEventListener('click', closePaymentModal);
             document.getElementById('paymentKeyInput').addEventListener('keypress', function(e) {
-                if (e.key === 'Enter') {
-                    processPayment();
-                }
+                if (e.key === 'Enter') { processPayment(); }
             });
             document.getElementById('paymentKeyModal').addEventListener('click', function(e) {
                 if (e.target === this) closePaymentModal();
